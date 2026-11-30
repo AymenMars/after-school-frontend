@@ -1,13 +1,23 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <title>After School Lessons</title>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 </head>
+
 <body>
     <div id="app">
         <h1>{{ siteName }}</h1>
+        <div v-for="lesson in lessons" :key="lesson.id">
+            <i class="fa fa-3x" :class="lesson.icon"></i>
+            <h2>{{ lesson.topic }}</h2>
+            <p>Location: {{ lesson.location }}</p>
+            <p>Price: £{{ lesson.price }}</p>
+            <p>Spaces: {{ lesson.space }}</p>
+        </div>
     </div>
 
     <script type="module">
@@ -16,10 +26,23 @@
         createApp({
             data() {
                 return {
-                    siteName: 'After School Lessons'
+                    siteName: 'After School Lessons',
+                    lessons: [
+                        { id: 1001, topic: 'Maths', location: 'Hendon', price: 100, space: 5, icon: 'fa-calculator' },
+                        { id: 1002, topic: 'English', location: 'Colindale', price: 80, space: 5, icon: 'fa-book' },
+                        { id: 1003, topic: 'Science', location: 'Brent Cross', price: 90, space: 5, icon: 'fa-flask' },
+                        { id: 1004, topic: 'Art', location: 'Golders Green', price: 95, space: 5, icon: 'fa-paint-brush' },
+                        { id: 1005, topic: 'Music', location: 'Hendon', price: 110, space: 5, icon: 'fa-music' },
+                        { id: 1006, topic: 'Coding', location: 'Colindale', price: 120, space: 5, icon: 'fa-laptop' },
+                        { id: 1007, topic: 'Geography', location: 'Brent Cross', price: 70, space: 5, icon: 'fa-globe' },
+                        { id: 1008, topic: 'Football', location: 'Golders Green', price: 60, space: 5, icon: 'fa-futbol-o' },
+                        { id: 1009, topic: 'French', location: 'Hendon', price: 85, space: 5, icon: 'fa-language' },
+                        { id: 1010, topic: 'Photography', location: 'Colindale', price: 105, space: 5, icon: 'fa-camera' }
+                    ]
                 }
             }
         }).mount('#app')
     </script>
 </body>
+
 </html>
