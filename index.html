@@ -12,6 +12,9 @@
     <div id="app">
         <h1>{{ siteName }}</h1>
 
+        <button v-on:click="toggleCart" :disabled="cart.length === 0">Cart ({{ cart.length }})</button>
+
+        <div v-if="!showCart">
         <label>Sort by
             <select v-model="sortBy">
                 <option value="topic">Subject</option>
@@ -30,6 +33,16 @@
             <p>Price: £{{ lesson.price }}</p>
             <p>Spaces: {{ lesson.space }}</p>
             <button v-on:click="addToCart(lesson)" :disabled="lesson.space === 0">Add to Cart</button>
+        </div>
+        </div>
+
+        <div v-else>
+            <h2>Your Cart</h2>
+            <div v-for="item in cartItems" :key="item.lesson.id">
+                <i class="fa fa-2x" :class="item.lesson.icon"></i>
+                {{ item.lesson.topic }} at {{ item.lesson.location }}, £{{ item.lesson.price }} x {{ item.count }}
+                <button v-on:click="removeFromCart(item.lesson)">Remove one</button>
+            </div>
         </div>
     </div>
 
@@ -54,7 +67,8 @@
                     ],
                     sortBy: 'topic',
                     sortOrder: 'asc',
-                    cart: []
+                    cart: [],
+                    showCart: false
                 }
             },
             computed: {
@@ -65,6 +79,14 @@
                         if (a[this.sortBy] < b[this.sortBy]) return -direction
                         return 0
                     })
+                },
+                cartItems() {
+                    return this.lessons
+                        .map(lesson => ({
+                            lesson: lesson,
+                            count: this.cart.filter(id => id === lesson.id).length
+                        }))
+                        .filter(item => item.count > 0)
                 }
             },
             methods: {
@@ -72,6 +94,19 @@
                     if (lesson.space > 0) {
                         this.cart.push(lesson.id)
                         lesson.space--
+                    }
+                },
+                toggleCart() {
+                    this.showCart = !this.showCart
+                },
+                removeFromCart(lesson) {
+                    const index = this.cart.indexOf(lesson.id)
+                    if (index !== -1) {
+                        this.cart.splice(index, 1)
+                        lesson.space++
+                    }
+                    if (this.cart.length === 0) {
+                        this.showCart = false
                     }
                 }
             }
