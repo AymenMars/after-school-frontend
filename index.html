@@ -14,6 +14,8 @@
 
         <button v-on:click="toggleCart" :disabled="cart.length === 0">Cart ({{ cart.length }})</button>
 
+        <p v-if="confirmation">{{ confirmation }}</p>
+
         <div v-if="!showCart">
         <label>Sort by
             <select v-model="sortBy">
@@ -43,6 +45,17 @@
                 {{ item.lesson.topic }} at {{ item.lesson.location }}, £{{ item.lesson.price }} x {{ item.count }}
                 <button v-on:click="removeFromCart(item.lesson)">Remove one</button>
             </div>
+
+            <h2>Checkout</h2>
+            <p>
+                <label>Name <input type="text" v-model="order.name"></label>
+                <span v-if="order.name && !validName">Letters only</span>
+            </p>
+            <p>
+                <label>Phone <input type="text" v-model="order.phone"></label>
+                <span v-if="order.phone && !validPhone">Numbers only</span>
+            </p>
+            <button v-on:click="checkout" :disabled="!canCheckout">Checkout</button>
         </div>
     </div>
 
@@ -68,7 +81,9 @@
                     sortBy: 'topic',
                     sortOrder: 'asc',
                     cart: [],
-                    showCart: false
+                    showCart: false,
+                    order: { name: '', phone: '' },
+                    confirmation: ''
                 }
             },
             computed: {
@@ -87,6 +102,15 @@
                             count: this.cart.filter(id => id === lesson.id).length
                         }))
                         .filter(item => item.count > 0)
+                },
+                validName() {
+                    return /^[A-Za-z ]+$/.test(this.order.name)
+                },
+                validPhone() {
+                    return /^[0-9]+$/.test(this.order.phone)
+                },
+                canCheckout() {
+                    return this.validName && this.validPhone
                 }
             },
             methods: {
@@ -98,6 +122,7 @@
                 },
                 toggleCart() {
                     this.showCart = !this.showCart
+                    this.confirmation = ''
                 },
                 removeFromCart(lesson) {
                     const index = this.cart.indexOf(lesson.id)
@@ -108,6 +133,12 @@
                     if (this.cart.length === 0) {
                         this.showCart = false
                     }
+                },
+                checkout() {
+                    this.confirmation = 'Thank you ' + this.order.name + '. Your order has been submitted.'
+                    this.cart = []
+                    this.order = { name: '', phone: '' }
+                    this.showCart = false
                 }
             }
         }).mount('#app')
