@@ -11,12 +11,25 @@
 <body>
     <div id="app">
         <h1>{{ siteName }}</h1>
-        <div v-for="lesson in lessons" :key="lesson.id">
+
+        <label>Sort by
+            <select v-model="sortBy">
+                <option value="topic">Subject</option>
+                <option value="location">Location</option>
+                <option value="price">Price</option>
+                <option value="space">Spaces</option>
+            </select>
+        </label>
+        <label><input type="radio" value="asc" v-model="sortOrder"> Ascending</label>
+        <label><input type="radio" value="desc" v-model="sortOrder"> Descending</label>
+
+        <div v-for="lesson in sortedLessons" :key="lesson.id">
             <i class="fa fa-3x" :class="lesson.icon"></i>
             <h2>{{ lesson.topic }}</h2>
             <p>Location: {{ lesson.location }}</p>
             <p>Price: £{{ lesson.price }}</p>
             <p>Spaces: {{ lesson.space }}</p>
+            <button v-on:click="addToCart(lesson)" :disabled="lesson.space === 0">Add to Cart</button>
         </div>
     </div>
 
@@ -38,7 +51,28 @@
                         { id: 1008, topic: 'Football', location: 'Golders Green', price: 60, space: 5, icon: 'fa-futbol-o' },
                         { id: 1009, topic: 'French', location: 'Hendon', price: 85, space: 5, icon: 'fa-language' },
                         { id: 1010, topic: 'Photography', location: 'Colindale', price: 105, space: 5, icon: 'fa-camera' }
-                    ]
+                    ],
+                    sortBy: 'topic',
+                    sortOrder: 'asc',
+                    cart: []
+                }
+            },
+            computed: {
+                sortedLessons() {
+                    const direction = this.sortOrder === 'asc' ? 1 : -1
+                    return [...this.lessons].sort((a, b) => {
+                        if (a[this.sortBy] > b[this.sortBy]) return direction
+                        if (a[this.sortBy] < b[this.sortBy]) return -direction
+                        return 0
+                    })
+                }
+            },
+            methods: {
+                addToCart(lesson) {
+                    if (lesson.space > 0) {
+                        this.cart.push(lesson.id)
+                        lesson.space--
+                    }
                 }
             }
         }).mount('#app')
