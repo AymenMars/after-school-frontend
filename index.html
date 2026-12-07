@@ -195,16 +195,42 @@
                         this.showCart = false
                     }
                 },
-                // Runs when I press Checkout. For now it shows a message and clears the form.
+                // Runs when I press Checkout. Saves the order on the server, then updates the spaces.
                 checkout() {
-                    // Build the thank you message using the name I typed.
-                    this.confirmation = 'Thank you ' + this.order.name + '. Your order has been submitted.'
-                    // Empty the cart.
-                    this.cart = []
-                    // Empty the name and phone boxes.
-                    this.order = { name: '', phone: '' }
-                    // Go back to the lessons page.
-                    this.showCart = false
+                    // Turn the cart into a list of lesson ids with how many spaces of each.
+                    const items = this.cartItems.map(item => ({ lessonId: item.lesson.id, spaces: item.count }))
+                    // The order as the server expects it: name, phone and the lessons.
+                    const newOrder = { name: this.order.name, phone: this.order.phone, items: items }
+                    // Keep the ordered lessons and the name now, because the cart and form get cleared later.
+                    const orderedLessons = this.cartItems.map(item => item.lesson)
+                    const name = this.order.name
+                    // Send the order to the server with a POST request. The body is the order written as JSON.
+                    fetch(this.serverUrl + '/orders', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(newOrder)
+                    })
+                        // Read the server reply.
+                        .then(response => response.json())
+                        .then(() => {
+                            // For each ordered lesson, send a PUT request with its new number of spaces.
+                            orderedLessons.forEach(lesson => {
+                                fetch(this.serverUrl + '/lessons/' + lesson._id, {
+                                    method: 'PUT',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ space: lesson.space })
+                                })
+                            })
+                            // Show the thank you message, then clear the cart and the form.
+                            this.confirmation = 'Thank you ' + name + '. Your order has been submitted.'
+                            this.cart = []
+                            this.order = { name: '', phone: '' }
+                            this.showCart = false
+                        })
+                        // If the server is not reachable, tell the user.
+                        .catch(() => {
+                            this.confirmation = 'Sorry, the order failed. Please try again.'
+                        })
                 }
             }
         // Connects the app to the div with id="app" in the page above.
