@@ -24,32 +24,42 @@
 
         <!-- The lessons page. It shows while showCart is false. -->
         <div v-if="!showCart">
-        <!-- A search box. Each time I type, searchLessons asks the server for matching lessons. -->
-        <label>Search <input type="text" v-model="searchText" v-on:input="searchLessons"></label>
-        <!-- A drop down to pick what to sort by. v-model keeps sortBy in step with the choice. -->
-        <label>Sort by
-            <select v-model="sortBy">
-                <option value="topic">Subject</option>
-                <option value="location">Location</option>
-                <option value="price">Price</option>
-                <option value="space">Spaces</option>
-            </select>
-        </label>
-        <!-- Two radio buttons to pick the direction. They change sortOrder to asc or desc. -->
-        <label><input type="radio" value="asc" v-model="sortOrder"> Ascending</label>
-        <label><input type="radio" value="desc" v-model="sortOrder"> Descending</label>
+            <!-- A search box. Each time I type, searchLessons asks the server for matching lessons. -->
+            <label>Search <input type="text" v-model="searchText" v-on:input="searchLessons"></label>
+            <!-- A drop down to pick a teacher. The empty choice shows lessons from every teacher. -->
+            <label>Teacher
+                <select v-model="teacherId">
+                    <option value="">All teachers</option>
+                    <option v-for="teacher in teachers" :key="teacher.id" :value="teacher.id">{{ teacher.firstName }} {{
+                        teacher.lastName }}</option>
+                </select>
+            </label>
+            <!-- A drop down to pick what to sort by. v-model keeps sortBy in step with the choice. -->
+            <label>Sort by
+                <select v-model="sortBy">
+                    <option value="topic">Subject</option>
+                    <option value="location">Location</option>
+                    <option value="price">Price</option>
+                    <option value="space">Spaces</option>
+                </select>
+            </label>
+            <!-- Two radio buttons to pick the direction. They change sortOrder to asc or desc. -->
+            <label><input type="radio" value="asc" v-model="sortOrder"> Ascending</label>
+            <label><input type="radio" value="desc" v-model="sortOrder"> Descending</label>
 
-        <!-- Repeats this block once for each lesson in sortedLessons. The key helps Vue track each one. -->
-        <div v-for="lesson in sortedLessons" :key="lesson.id">
-            <!-- The icon. The icon name comes from the lesson data, such as fa-calculator. -->
-            <i class="fa fa-3x" :class="lesson.icon"></i>
-            <h2>{{ lesson.topic }}</h2>
-            <p>Location: {{ lesson.location }}</p>
-            <p>Price: £{{ lesson.price }}</p>
-            <p>Spaces: {{ lesson.space }}</p>
-            <!-- Adds this lesson to the cart. It switches off when no spaces are left. -->
-            <button v-on:click="addToCart(lesson)" :disabled="lesson.space === 0">Add to Cart</button>
-        </div>
+            <!-- Repeats this block once for each lesson in sortedLessons. The key helps Vue track each one. -->
+            <div v-for="lesson in sortedLessons" :key="lesson.id">
+                <!-- The icon. The icon name comes from the lesson data, such as fa-calculator. -->
+                <i class="fa fa-3x" :class="lesson.icon"></i>
+                <h2>{{ lesson.topic }}</h2>
+                <p>Location: {{ lesson.location }}</p>
+                <p>Price: £{{ lesson.price }}</p>
+                <p>Spaces: {{ lesson.space }}</p>
+                <!-- The name of the teacher who teaches this lesson. -->
+                <p>Teacher: {{ teacherName(lesson) }}</p>
+                <!-- Adds this lesson to the cart. It switches off when no spaces are left. -->
+                <button v-on:click="addToCart(lesson)" :disabled="lesson.space === 0">Add to Cart</button>
+            </div>
         </div>
 
         <!-- The cart page. v-else means it shows when the lessons page is hidden. -->
@@ -99,6 +109,9 @@
                     // The words typed in the search box, and the ids the server found. null means no search.
                     searchText: '',
                     foundIds: null,
+                    // The teachers loaded from the server, and the id of the teacher picked in the drop down.
+                    teachers: [],
+                    teacherId: '',
                     // The cart holds the id number of each lesson I add. A repeated id means more than one place.
                     cart: [],
                     // false shows the lessons page. true shows the cart page.
@@ -113,6 +126,8 @@
             created() {
                 // Load the lessons from the server straight away.
                 this.fetchLessons()
+                // Load the teachers too.
+                this.fetchTeachers()
             },
             // computed values are worked out from the data. They update by themselves when the data changes.
             computed: {
@@ -122,8 +137,12 @@
                     const direction = this.sortOrder === 'asc' ? 1 : -1
                     // If a search is active, keep only the lessons the server found. Otherwise use every lesson.
                     const shown = this.foundIds === null ? this.lessons : this.lessons.filter(lesson => this.foundIds.includes(lesson.id))
+                    // Find the teacher picked in the drop down. It is undefined when All teachers is picked.
+                    const teacher = this.teachers.find(t => t.id === this.teacherId)
+                    // If a teacher is picked, keep only the lessons in that teacher's lessonIds list.
+                    const byTeacher = teacher ? shown.filter(lesson => teacher.lessonIds.includes(lesson.id)) : shown
                     // The three dots make a copy first, so the original list keeps its order.
-                    return [...shown].sort((a, b) => {
+                    return [...byTeacher].sort((a, b) => {
                         // If a comes after b, it goes later (or earlier when descending).
                         if (a[this.sortBy] > b[this.sortBy]) return direction
                         // If a comes before b, it goes earlier (or later when descending).
@@ -168,6 +187,22 @@
                         .then(data => {
                             this.lessons = data
                         })
+                },
+                // Asks the server for the list of teachers and keeps them on the page.
+                fetchTeachers() {
+                    // Send a GET request to the /teachers route on my Render server.
+                    fetch(this.serverUrl + '/teachers')
+                        .then(response => response.json())
+                        .then(data => {
+                            this.teachers = data
+                        })
+                },
+                // Gives back the full name of the teacher whose lessonIds list holds this lesson.
+                teacherName(lesson) {
+                    // Look for the teacher who teaches this lesson.
+                    const teacher = this.teachers.find(t => t.lessonIds.includes(lesson.id))
+                    // If one is found, join the first and last name. Otherwise show nothing.
+                    return teacher ? teacher.firstName + ' ' + teacher.lastName : ''
                 },
                 // Asks the server which lessons match the search box. An empty box shows every lesson again.
                 searchLessons() {
@@ -255,7 +290,7 @@
                         })
                 }
             }
-        // Connects the app to the div with id="app" in the page above.
+            // Connects the app to the div with id="app" in the page above.
         }).mount('#app')
     </script>
 </body>
