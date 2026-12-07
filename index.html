@@ -24,6 +24,8 @@
 
         <!-- The lessons page. It shows while showCart is false. -->
         <div v-if="!showCart">
+        <!-- A search box. Each time I type, searchLessons asks the server for matching lessons. -->
+        <label>Search <input type="text" v-model="searchText" v-on:input="searchLessons"></label>
         <!-- A drop down to pick what to sort by. v-model keeps sortBy in step with the choice. -->
         <label>Sort by
             <select v-model="sortBy">
@@ -94,6 +96,9 @@
                     // What the lessons are sorted by, and in which direction.
                     sortBy: 'topic',
                     sortOrder: 'asc',
+                    // The words typed in the search box, and the ids the server found. null means no search.
+                    searchText: '',
+                    foundIds: null,
                     // The cart holds the id number of each lesson I add. A repeated id means more than one place.
                     cart: [],
                     // false shows the lessons page. true shows the cart page.
@@ -115,8 +120,10 @@
                 sortedLessons() {
                     // 1 for ascending and -1 for descending. It flips the result of the comparison.
                     const direction = this.sortOrder === 'asc' ? 1 : -1
+                    // If a search is active, keep only the lessons the server found. Otherwise use every lesson.
+                    const shown = this.foundIds === null ? this.lessons : this.lessons.filter(lesson => this.foundIds.includes(lesson.id))
                     // The three dots make a copy first, so the original list keeps its order.
-                    return [...this.lessons].sort((a, b) => {
+                    return [...shown].sort((a, b) => {
                         // If a comes after b, it goes later (or earlier when descending).
                         if (a[this.sortBy] > b[this.sortBy]) return direction
                         // If a comes before b, it goes earlier (or later when descending).
@@ -160,6 +167,21 @@
                         // Now we hold the list. Saving it in this.lessons makes the page show it.
                         .then(data => {
                             this.lessons = data
+                        })
+                },
+                // Asks the server which lessons match the search box. An empty box shows every lesson again.
+                searchLessons() {
+                    // Empty box: forget the search so all lessons show.
+                    if (this.searchText === '') {
+                        this.foundIds = null
+                        return
+                    }
+                    // Send a GET request to the /search route with the typed words after q=.
+                    fetch(this.serverUrl + '/search?q=' + encodeURIComponent(this.searchText))
+                        .then(response => response.json())
+                        // Keep only the id of each matching lesson.
+                        .then(data => {
+                            this.foundIds = data.map(lesson => lesson.id)
                         })
                 },
                 // Adds a lesson to the cart and takes one space away.
