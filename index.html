@@ -4,19 +4,27 @@
 <head>
     <meta charset="UTF-8">
     <title>After School Lessons</title>
+    <!-- Loads Vue from the internet. Vue is the tool that updates the page when my data changes. -->
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <!-- Loads Font Awesome. It gives me the little icons next to each lesson. -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
 </head>
 
 <body>
+    <!-- Everything inside this div belongs to Vue. The script at the bottom mounts Vue onto id="app". -->
     <div id="app">
+        <!-- Shows the site name from my data. The double curly brackets print a value on the page. -->
         <h1>{{ siteName }}</h1>
 
+        <!-- The cart button. Clicking it runs toggleCart. It stays disabled while the cart is empty. -->
         <button v-on:click="toggleCart" :disabled="cart.length === 0">Cart ({{ cart.length }})</button>
 
+        <!-- The thank you message. It only shows after a checkout, when confirmation has text in it. -->
         <p v-if="confirmation">{{ confirmation }}</p>
 
+        <!-- The lessons page. It shows while showCart is false. -->
         <div v-if="!showCart">
+        <!-- A drop down to pick what to sort by. v-model keeps sortBy in step with the choice. -->
         <label>Sort by
             <select v-model="sortBy">
                 <option value="topic">Subject</option>
@@ -25,122 +33,181 @@
                 <option value="space">Spaces</option>
             </select>
         </label>
+        <!-- Two radio buttons to pick the direction. They change sortOrder to asc or desc. -->
         <label><input type="radio" value="asc" v-model="sortOrder"> Ascending</label>
         <label><input type="radio" value="desc" v-model="sortOrder"> Descending</label>
 
+        <!-- Repeats this block once for each lesson in sortedLessons. The key helps Vue track each one. -->
         <div v-for="lesson in sortedLessons" :key="lesson.id">
+            <!-- The icon. The icon name comes from the lesson data, such as fa-calculator. -->
             <i class="fa fa-3x" :class="lesson.icon"></i>
             <h2>{{ lesson.topic }}</h2>
             <p>Location: {{ lesson.location }}</p>
             <p>Price: £{{ lesson.price }}</p>
             <p>Spaces: {{ lesson.space }}</p>
+            <!-- Adds this lesson to the cart. It switches off when no spaces are left. -->
             <button v-on:click="addToCart(lesson)" :disabled="lesson.space === 0">Add to Cart</button>
         </div>
         </div>
 
+        <!-- The cart page. v-else means it shows when the lessons page is hidden. -->
         <div v-else>
             <h2>Your Cart</h2>
+            <!-- One row for each different lesson in the cart, with how many of it I added. -->
             <div v-for="item in cartItems" :key="item.lesson.id">
                 <i class="fa fa-2x" :class="item.lesson.icon"></i>
                 {{ item.lesson.topic }} at {{ item.lesson.location }}, £{{ item.lesson.price }} x {{ item.count }}
+                <!-- Takes one place out of the cart and gives the space back. -->
                 <button v-on:click="removeFromCart(item.lesson)">Remove one</button>
             </div>
 
+            <!-- The checkout form. -->
             <h2>Checkout</h2>
             <p>
+                <!-- The name box. The warning shows while the name has something other than letters. -->
                 <label>Name <input type="text" v-model="order.name"></label>
                 <span v-if="order.name && !validName">Letters only</span>
             </p>
             <p>
+                <!-- The phone box. The warning shows while the phone has something other than numbers. -->
                 <label>Phone <input type="text" v-model="order.phone"></label>
                 <span v-if="order.phone && !validPhone">Numbers only</span>
             </p>
+            <!-- The checkout button only works when both boxes are valid. -->
             <button v-on:click="checkout" :disabled="!canCheckout">Checkout</button>
         </div>
     </div>
 
     <script type="module">
+        // Takes the createApp tool out of Vue so I can build my app with it.
         const { createApp } = Vue
 
         createApp({
+            // data holds every value the page uses. When one changes, the page updates by itself.
             data() {
                 return {
                     siteName: 'After School Lessons',
-                    lessons: [
-                        { id: 1001, topic: 'Maths', location: 'Hendon', price: 100, space: 5, icon: 'fa-calculator' },
-                        { id: 1002, topic: 'English', location: 'Colindale', price: 80, space: 5, icon: 'fa-book' },
-                        { id: 1003, topic: 'Science', location: 'Brent Cross', price: 90, space: 5, icon: 'fa-flask' },
-                        { id: 1004, topic: 'Art', location: 'Golders Green', price: 95, space: 5, icon: 'fa-paint-brush' },
-                        { id: 1005, topic: 'Music', location: 'Hendon', price: 110, space: 5, icon: 'fa-music' },
-                        { id: 1006, topic: 'Coding', location: 'Colindale', price: 120, space: 5, icon: 'fa-laptop' },
-                        { id: 1007, topic: 'Geography', location: 'Brent Cross', price: 70, space: 5, icon: 'fa-globe' },
-                        { id: 1008, topic: 'Football', location: 'Golders Green', price: 60, space: 5, icon: 'fa-futbol-o' },
-                        { id: 1009, topic: 'French', location: 'Hendon', price: 85, space: 5, icon: 'fa-language' },
-                        { id: 1010, topic: 'Photography', location: 'Colindale', price: 105, space: 5, icon: 'fa-camera' }
-                    ],
+                    // The web address of my back end on Render.
+                    serverUrl: 'https://m00949102-server.onrender.com',
+                    // Starts empty. fetchLessons fills it with the lessons from MongoDB.
+                    lessons: [],
+                    // What the lessons are sorted by, and in which direction.
                     sortBy: 'topic',
                     sortOrder: 'asc',
+                    // The cart holds the id number of each lesson I add. A repeated id means more than one place.
                     cart: [],
+                    // false shows the lessons page. true shows the cart page.
                     showCart: false,
+                    // The name and phone typed into the checkout form.
                     order: { name: '', phone: '' },
+                    // The thank you message shown after checkout.
                     confirmation: ''
                 }
             },
+            // Vue runs created() one time, when the page first loads.
+            created() {
+                // Load the lessons from the server straight away.
+                this.fetchLessons()
+            },
+            // computed values are worked out from the data. They update by themselves when the data changes.
             computed: {
+                // Gives back a sorted copy of the lessons, using the choices in sortBy and sortOrder.
                 sortedLessons() {
+                    // 1 for ascending and -1 for descending. It flips the result of the comparison.
                     const direction = this.sortOrder === 'asc' ? 1 : -1
+                    // The three dots make a copy first, so the original list keeps its order.
                     return [...this.lessons].sort((a, b) => {
+                        // If a comes after b, it goes later (or earlier when descending).
                         if (a[this.sortBy] > b[this.sortBy]) return direction
+                        // If a comes before b, it goes earlier (or later when descending).
                         if (a[this.sortBy] < b[this.sortBy]) return -direction
+                        // Equal values stay where they are.
                         return 0
                     })
                 },
+                // Turns the list of ids in the cart into lessons with a count for each.
                 cartItems() {
                     return this.lessons
+                        // For every lesson, count how many times its id appears in the cart.
                         .map(lesson => ({
                             lesson: lesson,
                             count: this.cart.filter(id => id === lesson.id).length
                         }))
+                        // Keep only the lessons I actually added.
                         .filter(item => item.count > 0)
                 },
+                // True when the name has only letters and spaces.
                 validName() {
                     return /^[A-Za-z ]+$/.test(this.order.name)
                 },
+                // True when the phone has only numbers.
                 validPhone() {
                     return /^[0-9]+$/.test(this.order.phone)
                 },
+                // True when both the name and the phone are valid. Controls the checkout button.
                 canCheckout() {
                     return this.validName && this.validPhone
                 }
             },
+            // methods are the actions the page runs when something happens, such as a click.
             methods: {
+                // Asks the server for the list of lessons and keeps them on the page.
+                fetchLessons() {
+                    // Send a GET request to the /lessons route on my Render server.
+                    fetch(this.serverUrl + '/lessons')
+                        // The server replies with JSON text. This turns it into a normal list.
+                        .then(response => response.json())
+                        // Now we hold the list. Saving it in this.lessons makes the page show it.
+                        .then(data => {
+                            this.lessons = data
+                        })
+                },
+                // Adds a lesson to the cart and takes one space away.
                 addToCart(lesson) {
+                    // Only add when a space is left.
                     if (lesson.space > 0) {
+                        // Store the lesson id in the cart.
                         this.cart.push(lesson.id)
+                        // One less space on the page.
                         lesson.space--
                     }
                 },
+                // Switches between the lessons page and the cart page.
                 toggleCart() {
+                    // Flip showCart from true to false or from false to true.
                     this.showCart = !this.showCart
+                    // Clear the thank you message when I move between pages.
                     this.confirmation = ''
                 },
+                // Takes one copy of a lesson out of the cart and gives the space back.
                 removeFromCart(lesson) {
+                    // Find the first place the lesson id sits in the cart.
                     const index = this.cart.indexOf(lesson.id)
+                    // -1 means it was not found, so only act when it was found.
                     if (index !== -1) {
+                        // Remove that one entry from the cart.
                         this.cart.splice(index, 1)
+                        // Give the space back.
                         lesson.space++
                     }
+                    // If the cart is now empty, go back to the lessons page.
                     if (this.cart.length === 0) {
                         this.showCart = false
                     }
                 },
+                // Runs when I press Checkout. For now it shows a message and clears the form.
                 checkout() {
+                    // Build the thank you message using the name I typed.
                     this.confirmation = 'Thank you ' + this.order.name + '. Your order has been submitted.'
+                    // Empty the cart.
                     this.cart = []
+                    // Empty the name and phone boxes.
                     this.order = { name: '', phone: '' }
+                    // Go back to the lessons page.
                     this.showCart = false
                 }
             }
+        // Connects the app to the div with id="app" in the page above.
         }).mount('#app')
     </script>
 </body>
